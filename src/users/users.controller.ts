@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
 import { isNumber } from '@nestjs/common/internal';
+import { CreateUserDto, UpdateUserDto } from './user.dto.js';
 
 interface User {
   id: number;
@@ -53,9 +54,8 @@ export class UsersController {
   }
 
   @Post()
-  createUser(@Body() body: User) {
-
-    this.validateEmail(body.email);
+  createUser(@Body() body: CreateUserDto) {
+    this.existsEmail(body.email);
 
     const lastId = Math.max(...this.users.map((user) => user.id));
 
@@ -68,13 +68,12 @@ export class UsersController {
   }
 
   @Patch(':id')
-  updateUser(@Param('id') id: string, @Body() body: User) {
+  updateUser(@Param('id') id: string, @Body() body: UpdateUserDto) {
     const idInt = parseInt(id);
 
-    if(body?.email){
-      this.validateEmail(body.email, idInt);
+    if (body?.email) {
+      this.existsEmail(body.email, idInt);
     }
-
 
     const postition = this.users.findIndex((user) => user.id === idInt);
     if (postition === -1) {
@@ -98,16 +97,9 @@ export class UsersController {
     return { message: 'User deleted' };
   }
 
-  validateEmail(email: string, idException: number | null = null){
-    if (!this.isEmailValid(email)) {
-      throw new UnprocessableEntityException('The email is invalid');
-    }
-
-    const emailIndex = this.users.findIndex(
-      (user) => user.email === email,
-    );
-    if(isNumber(idException))
-    {
+  existsEmail(email: string, idException: number | null = null) {
+    const emailIndex = this.users.findIndex((user) => user.email === email);
+    if (isNumber(idException)) {
       if (emailIndex >= 0 && this.users[emailIndex].id !== idException) {
         throw new UnprocessableEntityException('The email already exists');
       }
@@ -116,10 +108,5 @@ export class UsersController {
         throw new UnprocessableEntityException('The email already exists');
       }
     }
-  }
-
-  isEmailValid(email: string) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
   }
 }
