@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpException, HttpStatus, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
 import { isNumber } from '@nestjs/common/internal';
 
 interface User {
@@ -100,10 +100,7 @@ export class UsersController {
 
   validateEmail(email: string, idException: number | null = null){
     if (!this.isEmailValid(email)) {
-      throw new HttpException(
-        'The email is invalid',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
+      throw new UnprocessableEntityException('The email is invalid');
     }
 
     const emailIndex = this.users.findIndex(
@@ -112,17 +109,11 @@ export class UsersController {
     if(isNumber(idException))
     {
       if (emailIndex >= 0 && this.users[emailIndex].id !== idException) {
-        throw new HttpException(
-          'The email already exists',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
+        throw new UnprocessableEntityException('The email already exists');
       }
     } else {
       if (emailIndex >= 0) {
-        throw new HttpException(
-          'The email already exists',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
+        throw new UnprocessableEntityException('The email already exists');
       }
     }
   }
