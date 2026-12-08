@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, Post } from '@nestjs/common';
-import { get } from 'http';
+import { Body, Controller, Delete, Get, HttpException, HttpStatus, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { isNumber } from '@nestjs/common/internal';
 
 interface User {
   id: number;
@@ -54,8 +54,37 @@ export class UsersController {
 
   @Post()
   createUser(@Body() body: User) {
-    this.users.push(body);
-    return body;
+
+    this.validateEmail(body.email);
+
+    const lastId = Math.max(...this.users.map((user) => user.id));
+
+    const newUser = {
+      ...body,
+      id: lastId + 1,
+    };
+    this.users.push(newUser);
+    return newUser;
+  }
+
+  @Patch(':id')
+  updateUser(@Param('id') id: string, @Body() body: User) {
+    const idInt = parseInt(id);
+
+    if(body?.email){
+      this.validateEmail(body.email, idInt);
+    }
+
+
+    const postition = this.users.findIndex((user) => user.id === idInt);
+    if (postition === -1) {
+      throw new NotFoundException(`User with id ${id} not found`);
+    }
+
+    const currentUser = this.users[postition];
+    const updateUser = { ...currentUser, ...body };
+    this.users[postition] = updateUser;
+    return { message: 'User updated' };
   }
 
   @Delete(':id')
@@ -66,6 +95,40 @@ export class UsersController {
       throw new NotFoundException(`User with id ${id} not found`);
     }
     this.users.splice(postition, 1);
-    return { 'message': 'User deleted' };
+    return { message: 'User deleted' };
+  }
+
+  validateEmail(email: string, idException: number | null = null){
+    if (!this.isEmailValid(email)) {
+      throw new HttpException(
+        'The email is invalid',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    const emailIndex = this.users.findIndex(
+      (user) => user.email === email,
+    );
+    if(isNumber(idException))
+    {
+      if (emailIndex >= 0 && this.users[emailIndex].id !== idException) {
+        throw new HttpException(
+          'The email already exists',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+    } else {
+      if (emailIndex >= 0) {
+        throw new HttpException(
+          'The email already exists',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+    }
+  }
+
+  isEmailValid(email: string) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
   }
 }
