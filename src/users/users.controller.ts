@@ -1,112 +1,45 @@
 import { Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
 import { isNumber } from '@nestjs/common/internal';
 import { CreateUserDto, UpdateUserDto } from './user.dto.js';
+import { UsersService } from './users.service.js';
 
-interface User {
-  id: number;
-  name: string;
-  email: string;
-}
+
 
 @Controller('users')
 export class UsersController {
-  private users: User[] = [
-    {
-      id: 1,
-      name: 'Emmanuel',
-      email: 'emmanuel@example.com',
-    },
-    {
-      id: 2,
-      name: 'Tiago',
-      email: 'tiago@example.com',
-    },
-    {
-      id: 3,
-      name: 'Romina',
-      email: 'Romina@example.com',
-    },
-    {
-      id: 4,
-      name: 'Susana',
-      email: 'susana@example.com',
-    },
-    {
-      id: 5,
-      name: 'Carlos',
-      email: 'carlos@example.com',
-    },
-  ];
+
+  constructor(private userService: UsersService) {}
 
   @Get() // GET /users
   getUsers() {
-    return this.users;
+    return this.userService.findAll();
   }
 
   @Get(':id') // GET /users/:id
   findUser(@Param('id') id: string) {
-    const idInt = parseInt(id);
-    const user = this.users.find((user) => user.id === idInt);
-    if (!user) {
-      throw new NotFoundException(`User with id ${id} not found`);
-    }
-    return user;
+    return this.userService.findOne(parseInt(id));
   }
 
   @Post()
   createUser(@Body() body: CreateUserDto) {
-    this.existsEmail(body.email);
-
-    const lastId = Math.max(...this.users.map((user) => user.id));
-
-    const newUser = {
-      ...body,
-      id: lastId + 1,
-    };
-    this.users.push(newUser);
-    return newUser;
+    this.userService.existsEmail(body.email);
+    return this.userService.create(body);
   }
 
   @Patch(':id')
   updateUser(@Param('id') id: string, @Body() body: UpdateUserDto) {
     const idInt = parseInt(id);
-
     if (body?.email) {
-      this.existsEmail(body.email, idInt);
+      this.userService.existsEmail(body.email, idInt);
     }
 
-    const postition = this.users.findIndex((user) => user.id === idInt);
-    if (postition === -1) {
-      throw new NotFoundException(`User with id ${id} not found`);
-    }
-
-    const currentUser = this.users[postition];
-    const updateUser = { ...currentUser, ...body };
-    this.users[postition] = updateUser;
+    this.userService.update(idInt, body);
     return { message: 'User updated' };
   }
 
   @Delete(':id')
   deleteUser(@Param('id') id: string) {
-    const idInt = parseInt(id);
-    const postition = this.users.findIndex((user) => user.id === idInt);
-    if (postition === -1) {
-      throw new NotFoundException(`User with id ${id} not found`);
-    }
-    this.users.splice(postition, 1);
+    this.userService.delete(parseInt(id));
     return { message: 'User deleted' };
-  }
-
-  existsEmail(email: string, idException: number | null = null) {
-    const emailIndex = this.users.findIndex((user) => user.email === email);
-    if (isNumber(idException)) {
-      if (emailIndex >= 0 && this.users[emailIndex].id !== idException) {
-        throw new UnprocessableEntityException('The email already exists');
-      }
-    } else {
-      if (emailIndex >= 0) {
-        throw new UnprocessableEntityException('The email already exists');
-      }
-    }
   }
 }
